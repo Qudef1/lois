@@ -84,28 +84,27 @@ def inverse_fuzzy_inference(relation, conclusion):
     return upper, find_minimal_solutions(relation, conclusion, upper)
 
 
-def format_result(relation, conclusion, upper, minima):
+def format_result(relation, conclusion, upper, minima, rule=None):
     """S - объединение областей [минимальное решение, верхняя граница]."""
-    lines = ["Порядок координат: " + ", ".join(upper),
-             "Следствие C = " + format_fuzzy_set(conclusion),
-             "Верхняя граница = " + format_fuzzy_set(upper.items()),
-             "Проверка = " + format_fuzzy_set(max_min_composition(list(upper.items()), relation))]
+    premise = rule[0] if rule else "A"
+    source = f"{rule[0]}(x)~>{rule[1]}(y)" if rule else "R"
+    prefix = f"{{C, {source}}} |~ {premise}'"
     if minima is None:
-        return "\n".join(lines + ["Решений нет."])
-    lines.append("Минимальные решения: " + str(minima))
-    lines.append("S =")
+        return prefix + " = пустое множество"
+    lines = [prefix + " ="]
     for index, lower in enumerate(minima):
-        box = " x ".join(f"[{lo}, {hi}]" for lo, hi in zip(lower, upper.values()))
-        lines.append(("  " if index == 0 else "  UNION ") + box)
-    lines.append("Декартово произведение: " + ("да" if len(minima) == 1 else "нет"))
+        intervals = ((name, f"[{lo}, {hi}]" if lo != hi else str(lo))
+                     for (name, hi), lo in zip(upper.items(), lower))
+        lines.append(("  " if index == 0 else "  UNION ") + format_fuzzy_set(intervals))
     return "\n".join(lines)
 
 
 def main():
     filename = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("lab4") / "input.txt"
     relation, conclusion = read_problem(filename)
+    _, rules = read_knowledge_base(filename)
     upper, minima = inverse_fuzzy_inference(relation, conclusion)
-    print(format_result(relation, conclusion, upper, minima))
+    print(format_result(relation, conclusion, upper, minima, rules[0] if rules else None))
 
 
 if __name__ == "__main__":
