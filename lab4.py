@@ -11,12 +11,12 @@ import sys
 from pathlib import Path
 
 from lab1 import (
-    FACT_PATTERN, RULE_PATTERN, read_knowledge_base, build_godel_relation,
-    max_min_composition, format_fuzzy_set,
+    FACT_PATTERN, RULE_PATTERN, FuzzySet, Relation, Rule,
+    read_knowledge_base, build_godel_relation, max_min_composition, format_fuzzy_set,
 )
 
 
-def read_problem(filename):
+def read_problem(filename: str | Path) -> tuple[Relation, FuzzySet]:
     """C - известное следствие; одно правило или факты-строки матрицы."""
     content = Path(filename).read_text(encoding="utf-8")
     for line in content.splitlines():
@@ -46,16 +46,18 @@ def read_problem(filename):
     return relation, facts["C"]
 
 
-def find_minimal_solutions(relation, conclusion, upper):
+def find_minimal_solutions(
+    relation: Relation, conclusion: FuzzySet, upper: dict[str, float]
+) -> list[tuple[float, ...]]:
     """Выбрать свидетелей максимумов и оставить минимальные нижние границы."""
     names = list(upper)
-    lower_bounds = {(0.0,) * len(names)}
+    lower_bounds: set[tuple[float, ...]] = {(0.0,) * len(names)}
     for y, target in conclusion:
         if target == 0:
             continue
         witnesses = [names.index(x) for x, column, r in relation
                      if column == y and r >= target and upper[x] >= target]
-        candidates = set()
+        candidates: set[tuple[float, ...]] = set()
         for lower in lower_bounds:
             for i in witnesses:
                 raised = list(lower)
@@ -70,7 +72,9 @@ def find_minimal_solutions(relation, conclusion, upper):
     return sorted(lower_bounds)
 
 
-def inverse_fuzzy_inference(relation, conclusion):
+def inverse_fuzzy_inference(
+    relation: Relation, conclusion: FuzzySet
+) -> tuple[dict[str, float], list[tuple[float, ...]] | None]:
     """Вернуть верхнюю границу и все минимальные решения, либо None."""
     targets = dict(conclusion)
     upper = dict.fromkeys((x for x, _, _ in relation), 1.0)
@@ -84,7 +88,13 @@ def inverse_fuzzy_inference(relation, conclusion):
     return upper, find_minimal_solutions(relation, conclusion, upper)
 
 
-def format_result(relation, conclusion, upper, minima, rule=None):
+def format_result(
+    relation: Relation,
+    conclusion: FuzzySet,
+    upper: dict[str, float],
+    minima: list[tuple[float, ...]] | None,
+    rule: Rule | None = None,
+) -> str:
     """S - объединение областей [минимальное решение, верхняя граница]."""
     premise = rule[0] if rule else "A"
     source = f"{rule[0]}(x)~>{rule[1]}(y)" if rule else "R"
@@ -99,7 +109,7 @@ def format_result(relation, conclusion, upper, minima, rule=None):
     return "\n".join(lines)
 
 
-def main():
+def main() -> None:
     filename = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("lab4") / "input.txt"
     relation, conclusion = read_problem(filename)
     _, rules = read_knowledge_base(filename)

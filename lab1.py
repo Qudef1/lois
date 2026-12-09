@@ -13,6 +13,7 @@
 #    3. Давыдов Р.Д. - Лабораторная работа №1 по ЛОИС
 
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 
@@ -29,9 +30,15 @@ RULE_PATTERN = re.compile(
 )
 
 
-def build_godel_relation(antecedent, consequent):
+FuzzySet = list[tuple[str, float]]
+Relation = list[tuple[str, str, float]]
+Rule = tuple[str, str]
+Facts = dict[str, FuzzySet]
+
+
+def build_godel_relation(antecedent: FuzzySet, consequent: FuzzySet) -> Relation:
     """Построить R(x, y) = I_G(A(x), B(y))."""
-    relation = []
+    relation: Relation = []
     for x, a_degree in antecedent:
         for y, b_degree in consequent:
             implication_degree = b_degree if a_degree > b_degree else 1.0
@@ -39,9 +46,9 @@ def build_godel_relation(antecedent, consequent):
     return relation
 
 
-def max_min_composition(observation, relation):
+def max_min_composition(observation: FuzzySet, relation: Relation) -> FuzzySet:
     """Вычислить B'(y) = max_x min(A'(x), R(x, y))."""
-    output_degrees = {}
+    output_degrees: dict[str, float] = {}
     for x, observed_degree in observation:
         for source_x, y, relation_degree in relation:
             if x != source_x:
@@ -52,16 +59,18 @@ def max_min_composition(observation, relation):
     return list(output_degrees.items())
 
 
-def apply_fuzzy_rule(antecedent, consequent, observation):
+def apply_fuzzy_rule(
+    antecedent: FuzzySet, consequent: FuzzySet, observation: FuzzySet
+) -> FuzzySet:
     """Один шаг обобщённого modus ponens."""
     relation = build_godel_relation(antecedent, consequent)
     return max_min_composition(observation, relation)
 
 
-def find_compatible_facts(antecedent, facts):
+def find_compatible_facts(antecedent: FuzzySet, facts: Facts) -> Facts:
     """Факты, определённые на том же наборе элементов, что и посылка."""
     antecedent_domain = {element for element, _ in antecedent}
-    compatible = {}
+    compatible: Facts = {}
     for fact_name, memberships in facts.items():
         fact_domain = {element for element, _ in memberships}
         if fact_domain == antecedent_domain:
@@ -69,15 +78,15 @@ def find_compatible_facts(antecedent, facts):
     return compatible
 
 
-def format_fuzzy_set(memberships):
+def format_fuzzy_set(memberships: Iterable[tuple[str, float | str]]) -> str:
     """Сохранить первоначальный формат печати результата."""
     return "{" + ",".join(f"<{element}, {degree}>" for element, degree in memberships) + "}"
 
 
-def forward_fuzzy_inference(rules, facts):
+def forward_fuzzy_inference(rules: list[Rule], facts: Facts) -> str:
     """Применять правила, пока база фактов не перестанет расширяться."""
-    derivation_lines = []
-    already_reported = []
+    derivation_lines: list[str] = []
+    already_reported: list[FuzzySet] = []
 
     while True:
         facts_before_pass = len(facts)
@@ -111,11 +120,11 @@ def forward_fuzzy_inference(rules, facts):
     return "\n".join(derivation_lines)
 
 
-def read_knowledge_base(filename):
+def read_knowledge_base(filename: str | Path) -> tuple[Facts, list[Rule]]:
     """Прочитать факты и правила из текстовой базы знаний."""
     content = Path(filename).read_text(encoding="utf-8")
-    facts = {}
-    rules = []
+    facts: Facts = {}
+    rules: list[Rule] = []
 
     for match in FACT_PATTERN.finditer(content):
         fact_name = match.group(1)
@@ -134,7 +143,7 @@ def read_knowledge_base(filename):
     return facts, rules
 
 
-def main():
+def main() -> None:
     facts, rules = read_knowledge_base(Path(__file__).with_name("input_task3.txt"))
     print(forward_fuzzy_inference(rules, facts))
 
